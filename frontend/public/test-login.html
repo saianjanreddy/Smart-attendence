@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Login Test</title>
+    <style>
+        body { font-family: Arial; padding: 20px; }
+        .input { padding: 8px; margin: 10px 0; width: 300px; }
+        button { padding: 10px 20px; cursor: pointer; }
+        .error { color: red; }
+        .success { color: green; }
+        #result { margin-top: 20px; padding: 10px; border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+    <h1>Smart Attendance - API Test</h1>
+    
+    <h2>Teacher Login Test</h2>
+    <input type="text" id="email" class="input" value="NARASHIMA@cbit.edu.in" placeholder="Email">
+    <input type="text" id="password" class="input" value="NARASHIMA" placeholder="Password">
+    <button onclick="testLogin('teacher')">Test Teacher Login</button>
+    
+    <h2>Student Login Test</h2>
+    <input type="text" id="semail" class="input" value="242P1A0501@cbit.edu.in" placeholder="Email">
+    <input type="text" id="spassword" class="input" value="242P1A0501" placeholder="Password">
+    <button onclick="testLogin('student')">Test Student Login</button>
+    
+    <div id="result"></div>
+    
+    <script>
+        async function testLogin(role) {
+            const resultDiv = document.getElementById('result');
+            const prefix = role === 'teacher' ? '' : 's';
+            const email = document.getElementById(prefix + 'email').value;
+            const password = document.getElementById(prefix + 'password').value;
+            
+            resultDiv.innerHTML = '<p>Loading...</p>';
+            
+            try {
+                console.log(`Attempting login for ${role}: ${email}`);
+                
+                const response = await fetch('http://localhost:5001/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        role: role,
+                        email: email,
+                        password: password
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<div class="success"><h3>✅ Login Successful!</h3><pre>${JSON.stringify(data, null, 2)}</pre></div>`;
+                } else {
+                    resultDiv.innerHTML = `<div class="error"><h3>❌ Login Failed</h3><p>${data.error || 'Unknown error'}</p></div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error"><h3>❌ Error</h3><p>${error.message}</p></div>`;
+                console.error('Login error:', error);
+            }
+        }
+    </script>
+</body>
+</html>
