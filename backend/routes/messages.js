@@ -21,7 +21,7 @@ router.post('/send', authorizeRole(['teacher']), async (req, res) => {
 
     const result = await pool.query(
       'INSERT INTO messages (from_teacher_id, to_student_id, subject, body, is_broadcast) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-      [req.user.userId, to_student_id || null, subject, body, is_broadcast || false]
+      [req.user.profileId, to_student_id || null, subject, body, is_broadcast || false]
     );
 
     res.status(201).json(result.rows[0]);
@@ -61,7 +61,7 @@ router.get('/sent', authorizeRole(['teacher']), async (req, res) => {
       LEFT JOIN students s ON m.to_student_id = s.id
       WHERE m.from_teacher_id = $1
       ORDER BY m.created_at DESC
-    `, [req.user.userId]);
+    `, [req.user.profileId]);
 
     res.json(result.rows);
   } catch (err) {

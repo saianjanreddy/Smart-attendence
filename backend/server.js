@@ -3,6 +3,8 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
+import pool from './config/database.js';
+import { initializeDatabase } from './scripts/migrate.js';
 
 dotenv.config();
 
@@ -11,10 +13,6 @@ const __dirname = dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-
-// Import database
-import pool from './config/database.js';
-import { initializeSimpleDB } from './config/simpleDatabase.js';
 
 // Middleware
 app.use(cors({
@@ -45,8 +43,14 @@ app.use('/api/profile', profileRoutes);
 app.use('/api', debugRoutes);
 
 // Health check
-app.get('/health', (req, res) => {
-  res.json({ status: 'Backend is running' });
+app.get('/health', async (req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ status: 'Backend and database are running' });
+  } catch (err) {
+    console.error('Database health check failed:', err);
+    res.status(503).json({ status: 'Database unavailable' });
+  }
 });
 
 // Error handling middleware
@@ -58,10 +62,10 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Initialize database and start server
+// Initialize the persistent database and start the server.
 (async () => {
   try {
-    await initializeSimpleDB();
+    await initializeDatabase();
     app.listen(PORT, () => {
       console.log(`🚀 Server running on http://localhost:${PORT}`);
     });

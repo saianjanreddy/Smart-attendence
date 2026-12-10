@@ -102,7 +102,7 @@ router.post('/timetable', async (req, res) => {
 
     const result = await pool.query(
       'INSERT INTO timetables (class_id, uploaded_by, week_day, start_time, end_time, subject) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
-      [class_id, req.user.userId, week_day, start_time, end_time, subject]
+      [class_id, req.user.profileId, week_day, start_time, end_time, subject]
     );
 
     res.status(201).json(result.rows[0]);
@@ -120,7 +120,7 @@ router.get('/analytics/class/:class_id', async (req, res) => {
 
     let dateFilter = '';
     if (month) {
-      dateFilter = `AND DATE_TRUNC('month', ar.date) = TO_DATE($3, 'YYYY-MM')`;
+      dateFilter = `AND DATE_TRUNC('month', ar.date) = TO_DATE($2, 'YYYY-MM')`;
     }
 
     const query = `
@@ -132,10 +132,12 @@ router.get('/analytics/class/:class_id', async (req, res) => {
         SUM(CASE WHEN ar.status = 'present' THEN 1 ELSE 0 END) as present_days,
         SUM(CASE WHEN ar.status = 'absent' THEN 1 ELSE 0 END) as absent_days,
         SUM(CASE WHEN ar.status = 'late' THEN 1 ELSE 0 END) as late_days,
-        ROUND(100.0 * SUM(CASE WHEN ar.status = 'present' THEN 1 ELSE 0 END) / COUNT(ar.id), 2) as attendance_percentage
+        ROUND(COALESCE(
+          100.0 * SUM(CASE WHEN ar.status = 'present' THEN 1 ELSE 0 END) / NULLIF(COUNT(ar.id), 0),
+          0
+        ), 2) as attendance_percentage
       FROM students s
-      LEFT JOIN attendance_records ar ON s.id = ar.student_id AND ar.class_id = $1
-      ${dateFilter}
+      LEFT JOIN attendance_records ar ON s.id = ar.student_id AND ar.class_id = $1 ${dateFilter}
       GROUP BY s.id, s.roll_number, s.name
       ORDER BY s.roll_number
     `;

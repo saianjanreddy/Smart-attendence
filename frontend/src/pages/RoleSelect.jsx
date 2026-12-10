@@ -70,7 +70,7 @@ const Login = ({ role, onBack }) => {
         navigate(role === 'teacher' ? '/teacher' : '/student');
       }, 500);
     } catch (err) {
-      const error = err.response?.data?.error || 'Login failed';
+      const error = err.response?.data?.error || err.message || 'Login failed';
       showToast(error, 'error');
     } finally {
       setLoading(false);
