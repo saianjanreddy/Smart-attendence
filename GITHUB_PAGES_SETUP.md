@@ -91,7 +91,7 @@ export default defineConfig({
 The frontend will use:
 1. `VITE_API_URL` secret (if set in GitHub)
 2. Environment variable from build
-3. Default: `http://localhost:5001/api` (for local development)
+3. Default: `http://localhost:5000/api` (for local development)
 
 ## 🔧 Manual Deployment
 

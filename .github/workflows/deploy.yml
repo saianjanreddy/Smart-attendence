@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - blackboxai/smart-attendance-setup
   workflow_dispatch:
 
 permissions:
