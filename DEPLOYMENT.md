@@ -53,9 +53,10 @@ git push -u origin main
 5. Railway will auto-detect the backend folder
 6. Add environment variables:
    - `PORT=5000` (or let Railway assign)
-   - `JWT_SECRET=your-secret-key-here` (generate a random string)
+   - `JWT_SECRET` (generate a unique random string)
    - `JWT_EXPIRE=24h`
    - `NODE_ENV=production`
+   - `DATABASE_URL` (the PostgreSQL connection string from your database provider)
 7. Click "Deploy"
 8. Once deployed, copy your backend URL (e.g., `https://smart-attendance-backend.railway.app`)
 
@@ -70,9 +71,14 @@ git push -u origin main
    - **Environment**: Node
    - **Build Command**: `npm install`
    - **Start Command**: `npm start`
-5. Add environment variables (same as Railway)
+5. Add environment variables:
+   - `JWT_SECRET` (generate a unique random string)
+   - `NODE_ENV=production`
+   - `DATABASE_URL` (the PostgreSQL connection string from your database provider)
 6. Click "Create Web Service"
 7. Copy your backend URL
+
+For a Render deployment with managed PostgreSQL, this repository includes `render.yaml`. In Render, choose **New → Blueprint**, select this repository, and review the free-tier service/database before applying. The backend creates its schema at startup. The free tier may sleep or have database retention limits; do not use it for important attendance records.
 
 ## Step 5: Deploy Frontend
 
@@ -135,9 +141,11 @@ npm run build
 
 After deploying the backend, update the frontend environment variable:
 
-1. **Vercel**: Go to Project Settings → Environment Variables → Add `VITE_API_URL`
-2. **Netlify**: Go to Site Settings → Environment Variables → Add `VITE_API_URL`
-3. Redeploy the frontend after adding the variable
+1. Copy the Render backend URL, then add `/api` (for example, `https://smart-attendance-api.onrender.com/api`).
+2. In GitHub, go to **Settings → Secrets and variables → Actions** and create the `VITE_API_URL` secret with that URL.
+3. Trigger **Deploy to GitHub Pages** from the default branch. The workflow fails clearly if the secret is missing.
+
+To load the documented sample accounts into the database, run `npm run seed` once from the backend service shell. Seeding is idempotent and will not truncate existing data.
 
 ## Step 7: Update CORS in Backend
 

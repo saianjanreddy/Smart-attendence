@@ -35,6 +35,15 @@ jobs:
         working-directory: ./frontend
         run: npm ci
 
+      - name: Verify backend URL
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "::error::Set the VITE_API_URL repository secret to the deployed backend URL ending in /api."
+            exit 1
+          fi
+
       - name: Build
         working-directory: ./frontend
         env:

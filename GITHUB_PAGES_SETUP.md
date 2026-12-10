@@ -35,14 +35,14 @@ git push -u origin main
    - ✅ **Allow GitHub Actions to create and approve pull requests**
 4. Click **Save**
 
-### Step 4: Set Environment Variables (Optional)
+### Step 4: Deploy the Backend and Set the API URL
 
-If your backend is deployed elsewhere, add the API URL:
+GitHub Pages hosts only the static frontend. Deploy the backend and connect it to a persistent PostgreSQL database before deploying the site. Add the backend API URL:
 
 1. Go to **Settings** → **Secrets and variables** → **Actions**
 2. Click **New repository secret**
 3. Name: `VITE_API_URL`
-4. Value: Your backend URL (e.g., `https://your-backend.railway.app/api`)
+4. Value: Your backend URL ending in `/api` (e.g., `https://your-backend.example.com/api`)
 5. Click **Add secret**
 
 ### Step 5: Trigger Deployment
@@ -88,10 +88,7 @@ export default defineConfig({
 
 ### API URL
 
-The frontend will use:
-1. `VITE_API_URL` secret (if set in GitHub)
-2. Environment variable from build
-3. Default: `http://localhost:5000/api` (for local development)
+The GitHub Pages workflow requires the `VITE_API_URL` secret. For local development, the Vite proxy sends `/api` requests to `http://localhost:5000`.
 
 ## 🔧 Manual Deployment
 

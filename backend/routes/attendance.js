@@ -25,7 +25,7 @@ router.post('/mark', authorizeRole(['teacher']), async (req, res) => {
       ON CONFLICT (student_id, class_id, date) DO UPDATE
       SET status = $4, marked_by = $5, remarks = $6
       RETURNING *
-    `, [student_id, class_id, date, status, req.user.userId, remarks || null]);
+    `, [student_id, class_id, date, status, req.user.profileId, remarks || null]);
 
     res.json(result.rows[0]);
   } catch (err) {
@@ -57,7 +57,7 @@ router.post('/mark-bulk', authorizeRole(['teacher']), async (req, res) => {
         ON CONFLICT (student_id, class_id, date) DO UPDATE
         SET status = $4, marked_by = $5
         RETURNING *
-      `, [student_id, class_id, date, status, req.user.userId]);
+      `, [student_id, class_id, date, status, req.user.profileId]);
 
       results.push(result.rows[0]);
     }

@@ -7,9 +7,6 @@ const seedDatabase = async () => {
     // Initialize tables first
     await initializeDatabase();
 
-    // Clear existing data (for fresh seed)
-    await pool.query('TRUNCATE users, teachers, students, classes, timetables, attendance_records, messages CASCADE;');
-
     // Hash passwords
     const hashPassword = async (password) => {
       const salt = await bcryptjs.genSalt(10);
@@ -27,26 +24,36 @@ const seedDatabase = async () => {
     for (const teacher of teachers) {
       const passwordHash = await hashPassword(teacher.password);
       const result = await pool.query(
-        'INSERT INTO users (email, role, password_hash) VALUES ($1, $2, $3) RETURNING id',
+        `INSERT INTO users (email, role, password_hash)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (email) DO UPDATE SET role = EXCLUDED.role
+         RETURNING id`,
         [teacher.email, 'teacher', passwordHash]
       );
       const userId = result.rows[0].id;
-      teacherIds.push(userId);
 
-      await pool.query(
-        'INSERT INTO teachers (user_id, name, contact, department) VALUES ($1, $2, $3, $4)',
+      const teacherResult = await pool.query(
+        `INSERT INTO teachers (user_id, name, contact, department)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (user_id) DO UPDATE SET name = EXCLUDED.name
+         RETURNING id`,
         [userId, teacher.name, '9876543210', 'CSE']
       );
+      teacherIds.push(teacherResult.rows[0].id);
     }
 
     console.log('✅ Teachers created');
 
     // Create class
-    const classResult = await pool.query(
-      'INSERT INTO classes (name, teacher_id, semester, section) VALUES ($1, $2, $3, $4) RETURNING id',
+    const existingClass = await pool.query(
+      'SELECT id FROM classes WHERE name = $1 AND teacher_id = $2 AND semester = $3 AND section = $4 LIMIT 1',
       ['CSE-A', teacherIds[0], 1, 'A']
     );
-    const classId = classResult.rows[0].id;
+    const classResult = existingClass.rows[0] || (await pool.query(
+      'INSERT INTO classes (name, teacher_id, semester, section) VALUES ($1, $2, $3, $4) RETURNING id',
+      ['CSE-A', teacherIds[0], 1, 'A']
+    )).rows[0];
+    const classId = classResult.id;
 
     // Create 60 students
     const studentIds = [];
@@ -56,13 +63,19 @@ const seedDatabase = async () => {
       const passwordHash = await hashPassword(rollNumber);
 
       const userResult = await pool.query(
-        'INSERT INTO users (email, role, password_hash) VALUES ($1, $2, $3) RETURNING id',
+        `INSERT INTO users (email, role, password_hash)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (email) DO UPDATE SET role = EXCLUDED.role
+         RETURNING id`,
         [email, 'student', passwordHash]
       );
       const userId = userResult.rows[0].id;
 
       const studentResult = await pool.query(
-        'INSERT INTO students (user_id, roll_number, name, class_id, batch) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+        `INSERT INTO students (user_id, roll_number, name, class_id, batch)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (roll_number) DO UPDATE SET name = EXCLUDED.name, class_id = EXCLUDED.class_id
+         RETURNING id`,
         [userId, rollNumber, `Student ${i}`, classId, '2024']
       );
       studentIds.push(studentResult.rows[0].id);
@@ -75,10 +88,16 @@ const seedDatabase = async () => {
     const subjects = ['Data Structures', 'Algorithms', 'Database Systems', 'Web Development', 'Software Engineering'];
 
     for (let i = 0; i < days.length; i++) {
-      await pool.query(
-        'INSERT INTO timetables (class_id, uploaded_by, week_day, start_time, end_time, subject) VALUES ($1, $2, $3, $4, $5, $6)',
-        [classId, teacherIds[0], days[i], '09:00:00', '10:30:00', subjects[i]]
+      const existing = await pool.query(
+        'SELECT id FROM timetables WHERE class_id = $1 AND week_day = $2 AND subject = $3 LIMIT 1',
+        [classId, days[i], subjects[i]]
       );
+      if (existing.rows.length === 0) {
+        await pool.query(
+          'INSERT INTO timetables (class_id, uploaded_by, week_day, start_time, end_time, subject) VALUES ($1, $2, $3, $4, $5, $6)',
+          [classId, teacherIds[0], days[i], '09:00:00', '10:30:00', subjects[i]]
+        );
+      }
     }
 
     console.log('✅ Timetable created');
@@ -92,7 +111,9 @@ const seedDatabase = async () => {
       for (let j = 0; j < studentIds.length; j++) {
         const status = Math.random() > 0.1 ? 'present' : 'absent'; // 90% present
         await pool.query(
-          'INSERT INTO attendance_records (student_id, class_id, date, status, marked_by) VALUES ($1, $2, $3, $4, $5)',
+          `INSERT INTO attendance_records (student_id, class_id, date, status, marked_by)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (student_id, class_id, date) DO NOTHING`,
           [studentIds[j], classId, dateStr, status, teacherIds[0]]
         );
       }
@@ -101,10 +122,17 @@ const seedDatabase = async () => {
     console.log('✅ Sample attendance records created');
 
     // Create sample messages
-    await pool.query(
-      'INSERT INTO messages (from_teacher_id, subject, body, is_broadcast) VALUES ($1, $2, $3, $4)',
-      [teacherIds[0], 'Welcome to Class', 'Welcome to the DSA class. Looking forward to great semester!', true]
+    const welcomeMessage = 'Welcome to the DSA class. Looking forward to great semester!';
+    const existingMessage = await pool.query(
+      'SELECT id FROM messages WHERE from_teacher_id = $1 AND subject = $2 AND body = $3 LIMIT 1',
+      [teacherIds[0], 'Welcome to Class', welcomeMessage]
     );
+    if (existingMessage.rows.length === 0) {
+      await pool.query(
+        'INSERT INTO messages (from_teacher_id, subject, body, is_broadcast) VALUES ($1, $2, $3, $4)',
+        [teacherIds[0], 'Welcome to Class', welcomeMessage, true]
+      );
+    }
 
     console.log('✅ Sample messages created');
     console.log('\n🎉 Database seeding complete!\n');
